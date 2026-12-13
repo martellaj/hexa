@@ -1,27 +1,33 @@
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const SYMBOLS = ['+', '=', '~', '#', '*'];
-const WIPE_ORIGINS = ['bottom-right', 'bottom-left', 'top-left', 'top-right', 'left', 'right', 'top', 'bottom'];
+const WIPE_ORIGINS = ['bottom-right', 'bottom-left', 'top-left', 'top-right', 'left', 'right'];
 const BOARD_WIPE_ORIGINS = WIPE_ORIGINS;
 const THEMES = [
     ['#F7931E', '#8CC63F', '#29ABE2', '#7B8CDE', '#DF438E'],
     ['#F5A623', '#7ED4D1', '#EC8C99', '#8FD47E', '#9267BC'],
     ['#6B9370', '#B5D4A1', '#A8CEE2', '#D4C89E', '#BB7098'],
-    ['#2D3436', '#4A5F8C', '#B8C5E0', '#F4E63D', '#E469AA']
+    ['#2D3436', '#4A5F8C', '#B8C5E0', '#F4E63D', '#E469AA'],
+    ['grass', 'crying-obsidian', 'stone', 'diamond', 'brick'].map(block =>
+        `url("textures/${block}.svg") center / 100% 100% no-repeat`)
 ];
+const BLOCK_NAMES = ['Grass', 'Crying obsidian', 'Stone', 'Diamond ore', 'Bricks'];
+
+function paletteName(color) {
+    return document.documentElement.dataset.theme === '4' ? BLOCK_NAMES[color] : HEX_COLORS[color];
+}
 const EMPTY_STATS = { gamesPlayed: 0, highScore: 0, roundsCleared: 0, highestMultiplier: 1, powerUpsUsed: 0 };
 const PROMPTS = [
-    'Tap and freeze three octagons.',
-    'Freeze some octagons and let them thaw.',
-    'Freeze the octagon that matches the small octagon.',
-    'Freeze the octagon when it matches the small octagon.',
-    'Freeze and re-freeze octagons until you match the small octagons.'
+    'Tap and freeze three hexagons.',
+    'Freeze some hexagons and let them thaw.',
+    'Freeze the hexagon that matches the small hexagon.',
+    'Freeze the hexagon when it matches the small hexagon.',
+    'Freeze and re-freeze hexagons until you match the small hexagons.'
 ];
 
 function readStored(key, defaults) {
     try {
-        // Keep existing players' progress when moving to the Octa storage keys.
-        const data = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(key.replace(/^octa/, 'hexa')));
+        const data = JSON.parse(localStorage.getItem(key));
         return typeof defaults === 'object' ? { ...defaults, ...data } : data ?? defaults;
     } catch (error) {
         console.warn(`Cannot load ${key}; using defaults.`, error);
@@ -46,6 +52,8 @@ class BoardView {
     constructor(screen, round, animateEntrance = false) {
         this.round = round;
         this.cells = [];
+        this.targetCells = [];
+        this.indicator = screen.querySelector('.pattern-indicator');
         for (const mini of [false, true]) {
             const grid = screen.querySelector(mini ? '.pattern-indicator' : '.game-board');
             const expanded = round.tiles.length === 19;
@@ -65,12 +73,11 @@ class BoardView {
                     row.append(cell);
                     positions.push({
                         cell,
-                        x: (col - (length - 1) / 2) * Math.SQRT2,
-                        y: (rowIndex - (round.rows.length - 1) / 2) * Math.SQRT1_2
+                        x: col - (length - 1) / 2,
+                        y: rowIndex - (round.rows.length - 1) / 2
                     });
                     if (mini) {
-                        const target = round.targets.find(t => t.index === index);
-                        if (target) this.paint(cell, target.color);
+                        this.targetCells.push(cell);
                     } else {
                         cell.dataset.index = index;
                         this.cells.push(cell);
@@ -84,8 +91,6 @@ class BoardView {
             }
             if (mini) {
                 grid.setAttribute('role', 'img');
-                grid.setAttribute('aria-label', 'Target: ' + round.targets.map(t =>
-                    `tile ${t.index + 1}, ${OCT_COLORS[t.color]} (${SYMBOLS[t.color]})`).join('; '));
             }
         }
         this.update();
@@ -112,21 +117,37 @@ class BoardView {
     }
 
     paint(cell, color) {
-        const name = OCT_COLORS[color];
+        const name = HEX_COLORS[color];
         cell.dataset.color = name;
         cell.firstChild.textContent = SYMBOLS[color];
-        cell.style.setProperty('--tile-color', `var(--oct-${name})`);
+        cell.style.setProperty('--tile-color', `var(--hex-${name})`);
     }
 
     update() {
+        if (this.targets !== this.round.targets) {
+            this.targets = this.round.targets;
+            this.indicator.hidden = !this.targets.length;
+            this.targetCells.forEach((cell, i) => {
+                const target = this.targets.find(t => t.index === i);
+                if (target) {
+                    this.paint(cell, target.color);
+                } else {
+                    delete cell.dataset.color;
+                    cell.firstChild.textContent = '';
+                    cell.style.removeProperty('--tile-color');
+                }
+            });
+            this.indicator.setAttribute('aria-label', 'Target: ' + this.targets.map(t =>
+                `tile ${t.index + 1}, ${paletteName(t.color)} (${SYMBOLS[t.color]})`).join('; '));
+        }
         this.round.tiles.forEach(({ color, frozenUntil }, i) => {
             const cell = this.cells[i];
-            if (cell.dataset.color !== OCT_COLORS[color]) {
+            if (cell.dataset.color !== HEX_COLORS[color]) {
                 const previous = cell.dataset.color;
                 this.paint(cell, color);
-                cell.setAttribute('aria-label', `Tile ${i + 1}, ${OCT_COLORS[color]} (${SYMBOLS[color]})`);
+                cell.setAttribute('aria-label', `Tile ${i + 1}, ${paletteName(color)} (${SYMBOLS[color]})`);
                 if (previous) {
-                    cell.style.setProperty('--previous', `var(--oct-${previous})`);
+                    cell.style.setProperty('--previous', `var(--hex-${previous})`);
                     cell.dataset.wipeOrigin = BOARD_WIPE_ORIGINS[Math.floor(Math.random() * BOARD_WIPE_ORIGINS.length)];
                     cell.classList.add('wiping');
                 }
@@ -142,14 +163,14 @@ class BoardView {
     }
 }
 
-class OctaApp {
+class HexaApp {
     constructor() {
-        this.stats = readStored('octaStats', EMPTY_STATS);
-        this.inventory = readStored('octaInventory', STARTING_INVENTORY);
-        this.settings = readStored('octaSettings', { symbols: false });
+        this.stats = readStored('hexaStats', EMPTY_STATS);
+        this.inventory = readStored('hexaInventory', STARTING_INVENTORY);
+        this.settings = readStored('hexaSettings', { symbols: false });
         this.clusterWipes = new WeakMap();
         this.bindControls();
-        this.applyTheme(Number(readStored('octaTheme', 0)));
+        this.applyTheme(Number(readStored('hexaTheme', 0)));
         this.applySettings();
         this.navigateTo(location.hash.slice(1), false);
         history.replaceState({ screen: this.currentScreen }, '');
@@ -166,24 +187,37 @@ class OctaApp {
             $$('.tab-content').forEach(t => t.classList.toggle('active', t.id === `${tab.dataset.tab}-tab`));
         });
         $$('.theme-option').forEach((option, i) => {
-            const swatch = document.createElement('div');
-            swatch.className = 'theme-color';
-            swatch.style.background = THEMES[i][4];
-            option.querySelector('.theme-preview').append(swatch);
+            const preview = option.querySelector('.theme-preview');
+            preview.replaceChildren(...THEMES[i].map((paint, color) => {
+                const swatch = document.createElement('span');
+                swatch.className = 'theme-color';
+                swatch.style.background = paint;
+                swatch.title = i === 4 ? BLOCK_NAMES[color] : HEX_COLORS[color];
+                return swatch;
+            }));
+            option.setAttribute('role', 'button');
+            option.tabIndex = 0;
+            option.setAttribute('aria-label', i === 4 ? 'Minecraft-inspired blocks' : `Color palette ${i + 1}`);
+            option.onkeydown = event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    option.click();
+                }
+            };
             option.onclick = () => {
                 this.applyTheme(i);
-                save('octaTheme', i);
+                save('hexaTheme', i);
             };
         });
         $('#symbols').onchange = event => {
             this.settings.symbols = event.target.checked;
             this.applySettings();
-            save('octaSettings', this.settings);
+            save('hexaSettings', this.settings);
         };
         $('#reset-stats').onclick = () => {
             if (confirm('Reset all game statistics? Your boosters and settings will be kept.')) {
                 this.stats = { ...EMPTY_STATS };
-                save('octaStats', this.stats);
+                save('hexaStats', this.stats);
             }
         };
         $$('.game-board').forEach(grid => {
@@ -209,10 +243,13 @@ class OctaApp {
     }
 
     applyTheme(index) {
-        const theme = THEMES[index] || THEMES[0];
-        OCT_COLORS.forEach((name, i) => document.documentElement.style.setProperty(`--oct-${name}`, theme[i]));
+        if (!Number.isInteger(index) || !THEMES[index]) index = 0;
+        const theme = THEMES[index];
+        document.documentElement.dataset.theme = String(index);
+        HEX_COLORS.forEach((name, i) => document.documentElement.style.setProperty(`--hex-${name}`, theme[i]));
         $$('.theme-option').forEach((option, i) => {
             option.classList.toggle('selected', i === index);
+            option.setAttribute('aria-pressed', String(i === index));
             option.querySelector('.theme-radio').classList.toggle('selected', i === index);
         });
     }
@@ -247,7 +284,7 @@ class OctaApp {
         } else if (this.currentScreen === 'play' || this.currentScreen === 'tutorial') {
             if (this.currentScreen === 'play') {
                 this.inventory = { ...STARTING_INVENTORY };
-                this.run = new OctRun(now, this.inventory);
+                this.run = new HexRun(now, this.inventory);
                 this.stats.gamesPlayed++;
                 this.saveProgress();
                 $('#game-result').hidden = true;
@@ -261,8 +298,8 @@ class OctaApp {
     }
 
     saveProgress() {
-        save('octaStats', this.stats);
-        save('octaInventory', this.inventory);
+        save('hexaStats', this.stats);
+        save('hexaInventory', this.inventory);
     }
 
     animateHomeLogo() {
@@ -274,7 +311,7 @@ class OctaApp {
     }
 
     startHomeClusterAnimation() {
-        const polygons = $$('.oct-cluster polygon');
+        const polygons = $$('.hex-cluster polygon');
         if (!polygons.length) return;
 
         polygons.forEach(polygon => {
@@ -302,11 +339,11 @@ class OctaApp {
             overlay.removeAttribute('data-current-color');
             overlay.setAttribute('fill', previous);
             overlay.dataset.wipeOrigin = WIPE_ORIGINS[Math.floor(Math.random() * WIPE_ORIGINS.length)];
-            overlay.classList.add('oct-wipe-overlay');
+            overlay.classList.add('hex-wipe-overlay');
             polygon.after(overlay);
             this.clusterWipes.set(polygon, overlay);
             overlay.onanimationend = event => {
-                if (event.animationName === 'oct-wipe') {
+                if (event.animationName === 'hex-wipe') {
                     overlay.remove();
                     if (this.clusterWipes.get(polygon) === overlay) this.clusterWipes.delete(polygon);
                 }
@@ -317,8 +354,8 @@ class OctaApp {
     stopHomeClusterAnimation() {
         clearInterval(this.homeClusterTimer);
         this.homeClusterTimer = null;
-        $$('.oct-wipe-overlay').forEach(overlay => overlay.remove());
-        $$('.oct-cluster polygon').forEach(polygon => {
+        $$('.hex-wipe-overlay').forEach(overlay => overlay.remove());
+        $$('.hex-cluster polygon').forEach(polygon => {
             const original = polygon.dataset.originalColor || polygon.getAttribute('fill');
             polygon.setAttribute('fill', original);
             polygon.dataset.currentColor = original;
@@ -339,7 +376,7 @@ class OctaApp {
             $('#tutorial-again').focus();
             return;
         }
-        const round = new OctRound(7, step < 3 ? 0 : step === 5 ? 2 : 1, now);
+        const round = new HexRound(7, step < 3 ? 0 : step === 5 ? 2 : 1, now);
         if (step === 3 || step === 4) {
             const { index, color } = round.targets[0];
             round.tiles[index].color = step === 3 ? color : (color + 4) % 5;
@@ -347,11 +384,12 @@ class OctaApp {
         this.lesson = { step, round, practiced: new Set() };
     }
 
-    burstConfetti(round, now) {
-        if (!this.view) return;
-        const frozenCells = round.tiles
-            .map((tile, i) => (tile.frozenUntil > now ? this.view.cells[i] : null))
-            .filter(Boolean);
+    frozenCells(round, now, tappedIndex = -1) {
+        return this.view ? this.view.cells.filter((cell, i) =>
+            i === tappedIndex || round.tiles[i].frozenUntil > now) : [];
+    }
+
+    burstConfetti(frozenCells) {
         if (!frozenCells.length) return;
 
         const burst = document.createElement('div');
@@ -370,7 +408,7 @@ class OctaApp {
                 const dist = rect.width * (0.55 + Math.random() * 0.65);
                 const startX = cx + (Math.random() - 0.5) * rect.width * 0.35;
                 const startY = cy + (Math.random() - 0.5) * rect.height * 0.35;
-                const color = OCT_COLORS[Math.floor(Math.random() * OCT_COLORS.length)];
+                const color = HEX_COLORS[Math.floor(Math.random() * HEX_COLORS.length)];
                 const rot = (Math.random() < 0.5 ? -1 : 1) * (160 + Math.random() * 200);
                 piece.style.left = `${startX.toFixed(1)}px`;
                 piece.style.top = `${startY.toFixed(1)}px`;
@@ -379,7 +417,7 @@ class OctaApp {
                 piece.style.setProperty('--rot', `${rot.toFixed(0)}deg`);
                 piece.style.setProperty('--cw', `${(5 + Math.random() * 4).toFixed(1)}px`);
                 piece.style.setProperty('--ch', `${(3 + Math.random() * 3).toFixed(1)}px`);
-                piece.style.setProperty('--confetti-color', `var(--oct-${color})`);
+                piece.style.setProperty('--confetti-color', `var(--hex-${color})`);
                 burst.append(piece);
             }
         }
@@ -392,9 +430,10 @@ class OctaApp {
         const now = performance.now();
         if (this.run) {
             const prevRound = this.run.round;
+            const frozenCells = this.frozenCells(prevRound, now, index);
             const cleared = this.run.tap(index, now);
             if (cleared) {
-                this.burstConfetti(prevRound, now);
+                this.burstConfetti(frozenCells);
                 this.stats.roundsCleared++;
                 this.stats.highScore = Math.max(this.stats.highScore, this.run.score);
                 this.stats.highestMultiplier = Math.max(this.stats.highestMultiplier, this.run.multiplier);
@@ -407,7 +446,7 @@ class OctaApp {
             round.freeze(index, now);
             practiced.add(index);
             const matched = round.matches(now);
-            if (matched) this.burstConfetti(round, now);
+            if (matched) this.burstConfetti(this.frozenCells(round, now));
             if ((step === 1 && practiced.size === 3) || matched) this.startLesson(step + 1, now);
         }
         this.refresh(now);
@@ -457,4 +496,4 @@ class OctaApp {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => { window.octaApp = new OctaApp(); });
+document.addEventListener('DOMContentLoaded', () => { window.hexaApp = new HexaApp(); });

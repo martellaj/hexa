@@ -2,41 +2,77 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { OctRound, OctRun, RULES, STARTING_INVENTORY } = require('./game');
+const { HexRound, HexRun, RULES, STARTING_INVENTORY } = require('./game');
 
-const newRun = () => new OctRun(0, { ...STARTING_INVENTORY }, () => 0);
+const newRun = () => new HexRun(0, { ...STARTING_INVENTORY }, () => 0);
 
-test('Octa loads existing player data and prefers newly saved progress', () => {
-    const stored = new Map([
-        ['hexaStats', '{"highScore":55}'],
-        ['hexaTheme', '2'],
-        ['hexaSettings', '{"symbols":true}']
-    ]);
-    const readStored = vm.runInNewContext(
-        fs.readFileSync(require.resolve('./app'), 'utf8') + '\nreadStored;',
+test('block themes use local textures and material labels while preserving wipes and flat palettes', () => {
+    const properties = new Map();
+    const root = { dataset: {}, style: { setProperty: (key, value) => properties.set(key, value) } };
+    const { HexaApp, BoardView } = vm.runInNewContext(
+        fs.readFileSync(require.resolve('./app'), 'utf8') + '\n({ HexaApp, BoardView });',
         {
-            document: { addEventListener() {} },
-            localStorage: { getItem: key => stored.get(key) ?? null }
+            HEX_COLORS: ['orange', 'green', 'blue', 'purple', 'pink'], SYMBOLS: ['+', '=', '~', '#', '*'],
+            document: { documentElement: root, addEventListener() {}, querySelectorAll: () => [] },
+            performance: { now: () => 100 }, RULES
         }
     );
-    assert.equal(readStored('octaStats', { highScore: 0 }).highScore, 55);
-    assert.equal(readStored('octaTheme', 0), 2);
-    assert.equal(readStored('octaSettings', { symbols: false }).symbols, true);
-    stored.set('octaStats', '{"highScore":100}');
-    stored.set('octaTheme', '0');
-    stored.set('octaSettings', '{"symbols":false}');
-    assert.equal(readStored('octaStats', { highScore: 0 }).highScore, 100);
-    assert.equal(readStored('octaTheme', 2), 0);
-    assert.equal(readStored('octaSettings', { symbols: true }).symbols, false);
+    const app = Object.create(HexaApp.prototype);
+    app.applyTheme(4);
+    for (const paint of properties.values()) {
+        const path = paint.match(/url\("([^"]+)"\)/)[1];
+        assert.ok(fs.existsSync(require('node:path').join(__dirname, path)));
+    }
+
+    const attrs = new Map();
+    const classes = new Set();
+    const cell = {
+        dataset: {}, firstChild: {}, style: { setProperty: (key, value) => properties.set(key, value) },
+        classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+        setAttribute: (key, value) => attrs.set(key, String(value)), getAttribute: key => attrs.get(key)
+    };
+    const view = Object.create(BoardView.prototype);
+    view.cells = [cell];
+    const targetAttrs = new Map();
+    view.indicator = { setAttribute: (key, value) => targetAttrs.set(key, value) };
+    view.targetCells = [];
+    view.round = { tiles: [{ color: 0, frozenUntil: 0 }], targets: [{ index: 0, color: 0 }] };
+    view.update();
+    assert.match(attrs.get('aria-label'), /Grass/);
+    assert.match(targetAttrs.get('aria-label'), /Grass/);
+    view.round.tiles[0].color = 3;
+    view.update();
+    assert.match(attrs.get('aria-label'), /Diamond ore/);
+    assert.equal(properties.get('--tile-color'), 'var(--hex-purple)');
+    assert.equal(properties.get('--previous'), 'var(--hex-orange)');
+    assert.ok(classes.has('wiping'));
+    view.round.tiles[0].frozenUntil = 500;
+    view.update();
+    assert.equal(classes.has('wiping'), false);
+    assert.equal(attrs.get('aria-pressed'), 'true');
+    view.round.tiles[0].color = 1;
+    view.round.targets = [{ index: 0, color: 1 }];
+    view.update();
+    assert.match(attrs.get('aria-label'), /Crying obsidian/);
+    assert.match(targetAttrs.get('aria-label'), /Crying obsidian/);
+
+    app.applyTheme(0);
+    view.round.tiles[0].color = 2;
+    view.update();
+    assert.match(attrs.get('aria-label'), /blue/);
+    assert.match(properties.get('--hex-purple'), /^#/);
+    app.applyTheme(999);
+    assert.equal(root.dataset.theme, '0');
+    assert.match(properties.get('--hex-orange'), /^#/);
 });
 
 test('starting and replaying a game resets and persists every booster to five', () => {
     const stored = new Map();
     const screen = { id: 'play-screen', querySelector: () => ({ hidden: true }) };
-    const OctaApp = vm.runInNewContext(
-        fs.readFileSync(require.resolve('./app'), 'utf8') + '\nOctaApp;',
+    const HexaApp = vm.runInNewContext(
+        fs.readFileSync(require.resolve('./app'), 'utf8') + '\nHexaApp;',
         {
-            OctRun, STARTING_INVENTORY,
+            HexRun, STARTING_INVENTORY,
             document: {
                 addEventListener() {},
                 getElementById: () => screen,
@@ -49,7 +85,7 @@ test('starting and replaying a game resets and persists every booster to five', 
             setInterval() {}
         }
     );
-    const app = Object.create(OctaApp.prototype);
+    const app = Object.create(HexaApp.prototype);
     app.stats = { gamesPlayed: 0 };
     app.stopHomeClusterAnimation = app.refresh = () => {};
     for (const inventory of [{ time: 0, skip: 2, thaw: 14 }, { time: 9, skip: 0, thaw: 1 }]) {
@@ -57,7 +93,7 @@ test('starting and replaying a game resets and persists every booster to five', 
         app.navigateTo('play', false);
         assert.deepEqual({ ...app.inventory }, { time: 5, skip: 5, thaw: 5 });
         assert.equal(app.run.inventory, app.inventory);
-        assert.deepEqual(stored.get('octaInventory'), { time: 5, skip: 5, thaw: 5 });
+        assert.deepEqual(stored.get('hexaInventory'), { time: 5, skip: 5, thaw: 5 });
         assert.equal(app.run.use('time', 0), true);
         assert.equal(app.run.use('skip', 0), true);
         assert.deepEqual({ ...app.inventory }, { time: 4, skip: 4, thaw: 5 });
@@ -67,7 +103,7 @@ test('starting and replaying a game resets and persists every booster to five', 
 
 test('color changes randomly select any of the other available colors', () => {
     let randomValue = 0;
-    const round = new OctRound(7, 1, 0, () => randomValue);
+    const round = new HexRound(7, 1, 0, () => randomValue);
     const tile = round.tiles[0];
     for (let color = 0; color < 5; color++) {
         const selected = new Set();
@@ -85,39 +121,47 @@ test('color changes randomly select any of the other available colors', () => {
 
 test('delayed ticks select a random color and preserve the change schedule', () => {
     let randomValue = 0;
-    const round = new OctRound(7, 1, 0, () => randomValue);
+    const round = new HexRound(7, 1, 0, () => randomValue);
     const tile = round.tiles[0];
     randomValue = 0.5;
     tile.nextChange = RULES.cycle;
-    round.tick(4000);
+    round.tick(2 * RULES.cycle + 100);
     assert.equal(tile.color, 3);
-    assert.equal(tile.nextChange, 5400);
+    assert.equal(tile.nextChange, 3 * RULES.cycle);
     randomValue = 0.999999;
-    round.tick(5399);
+    round.tick(3 * RULES.cycle - 1);
     assert.equal(tile.color, 3);
-    round.tick(5400);
+    round.tick(3 * RULES.cycle);
     assert.equal(tile.color, 2);
-    assert.equal(tile.nextChange, 7200);
+    assert.equal(tile.nextChange, 4 * RULES.cycle);
 });
 
 test('a freeze locks color, can be renewed, then automatically thaws and resumes cycling', () => {
-    const round = new OctRound(7, 1, 0, () => 0);
+    const round = new HexRound(7, 1, 0, () => 0);
     const tile = round.tiles[0];
     round.freeze(0, 0);
     round.tick(3000);
     assert.equal(tile.color, 0);
     assert.notEqual(round.tiles[1].color, 0);
     round.freeze(0, 3000);
-    assert.equal(round.tick(6499), false);
-    assert.equal(round.tick(6500), true);
+    const thawAt = 3000 + RULES.freeze;
+    assert.equal(round.tick(thawAt - 1), false);
+    assert.equal(round.tick(thawAt), true);
     assert.equal(tile.frozenUntil, 0);
-    round.tick(8300);
+    round.tick(thawAt + RULES.cycle - 1);
+    assert.equal(tile.color, 0);
+    round.tick(thawAt + RULES.cycle);
     assert.equal(tile.color, 1);
 });
 
 test('a clear needs all required positions frozen in the correct colors at once', () => {
     const run = newRun();
+    run.round.tiles.forEach(tile => { tile.nextChange = 100000; });
+    const originalRound = run.round;
+    const originalTiles = run.round.tiles;
     assert.equal(run.tap(0, 100), true);
+    assert.equal(run.round, originalRound);
+    assert.equal(run.round.tiles, originalTiles);
     assert.equal(run.tap(0, 200), true);
     assert.deepEqual(run.round.targets, [{ index: 0, color: 0 }, { index: 1, color: 0 }]);
     assert.equal(run.tap(0, 300), false);
@@ -128,12 +172,113 @@ test('a clear needs all required positions frozen in the correct colors at once'
     assert.equal(run.deadline, 20500);
     run.tick(1500);
     assert.equal(run.tap(0, 1500), false);
-    assert.equal(run.tap(1, 1500), false);
-    assert.equal(run.clears, 3);
+    assert.equal(run.tap(1, 1500), true);
+    assert.equal(run.clears, 4);
+});
+
+test('a clear preserves independent color-change schedules for frozen and unfrozen tiles', () => {
+    const run = newRun();
+    const round = run.round;
+    round.targets = [{ index: 0, color: 0 }, { index: 1, color: 0 }];
+    const schedules = [100, 2300, 2500, 2200, 3000, 3200, 3400];
+    round.tiles.forEach((tile, index) => { tile.nextChange = schedules[index]; });
+
+    assert.equal(run.tap(0, 50), false);
+    round.freeze(3, 50);
+    assert.equal(run.tap(1, 2200), true);
+    assert.equal(run.round, round);
+    assert.ok(round.tiles.every(tile => tile.frozenUntil === 0));
+    assert.deepEqual(round.tiles.map(tile => tile.nextChange), [3900, 2300, 2500, 4100, 3000, 3200, 3400]);
+
+    run.tick(2300);
+    assert.equal(round.tiles[1].color, 1);
+    assert.equal(round.tiles[2].color, 0);
+    run.tick(2500);
+    assert.equal(round.tiles[2].color, 1);
+    assert.equal(round.tiles[0].color, 0);
+    run.tick(3900);
+    assert.equal(round.tiles[0].color, 1);
+    assert.equal(round.tiles[3].color, 0);
+    run.tick(4100);
+    assert.equal(round.tiles[3].color, 1);
+});
+
+test('successive clears update the visible targets without replacing the board', () => {
+    class Element {
+        constructor() {
+            this.children = [];
+            this.dataset = {};
+            this.attributes = {};
+            this.textContent = '';
+            this.style = {
+                properties: {},
+                setProperty(name, value) { this.properties[name] = value; },
+                removeProperty(name) { delete this.properties[name]; }
+            };
+            this.classList = { contains: () => false, toggle() {}, add() {}, remove() {} };
+        }
+        append(child) { this.children.push(child); }
+        replaceChildren() { this.children = []; }
+        get firstChild() { return this.children[0]; }
+        setAttribute(name, value) { this.attributes[name] = String(value); }
+        getAttribute(name) { return this.attributes[name]; }
+    }
+
+    let now = 0;
+    const board = new Element();
+    const indicator = new Element();
+    const screen = { querySelector: selector => selector === '.game-board' ? board : indicator };
+    const { BoardView, HexaApp } = vm.runInNewContext(
+        fs.readFileSync(require.resolve('./app'), 'utf8') + '\n({ BoardView, HexaApp });',
+        {
+            HEX_COLORS: ['orange', 'green', 'blue', 'purple', 'pink'],
+            RULES,
+            document: { documentElement: { dataset: {} }, createElement: () => new Element(), addEventListener() {} },
+            performance: { now: () => now }
+        }
+    );
+    const values = [];
+    const run = new HexRun(0, { ...STARTING_INVENTORY }, () => values.length ? values.shift() : 0);
+    run.round.tiles.forEach(tile => { tile.nextChange = 100000; });
+    run.round.tiles[3].color = 2;
+    const view = new BoardView(screen, run.round);
+    const cells = [...view.cells];
+    const miniCells = indicator.children.flatMap(row => row.children);
+    const app = Object.create(HexaApp.prototype);
+    Object.assign(app, {
+        run, view, stats: { roundsCleared: 0, highScore: 0, highestMultiplier: 1 },
+        refresh: () => view.update(), saveProgress() {},
+        burstConfetti(cells) { this.lastBurst = cells; }
+    });
+
+    values.push(0.5, 0.4);
+    now = 100;
+    app.tap(0);
+    assert.equal(run.clears, 1);
+    assert.equal(view.cells[0], cells[0]);
+    assert.equal(miniCells[0].dataset.color, undefined);
+    assert.equal(miniCells[0].firstChild.textContent, '');
+    assert.equal(miniCells[0].style.properties['--tile-color'], undefined);
+    assert.equal(miniCells[3].dataset.color, 'blue');
+    assert.equal(indicator.getAttribute('aria-label'), 'Target: tile 4, blue (~)');
+    assert.deepEqual(Array.from(app.lastBurst), [cells[0]]);
+
+    values.push(0, 0, 0.5, 0.2);
+    now = 200;
+    app.tap(3);
+    assert.equal(run.clears, 2);
+    assert.equal(run.score, 15);
+    assert.equal(miniCells[3].dataset.color, undefined);
+    assert.equal(miniCells[0].dataset.color, 'orange');
+    assert.equal(miniCells[4].dataset.color, 'green');
+    assert.equal(indicator.getAttribute('aria-label'), 'Target: tile 1, orange (+); tile 5, green (=)');
+    assert.deepEqual(Array.from(app.lastBurst), [cells[3]]);
+    assert.deepEqual(Array.from(view.cells), cells);
 });
 
 test('combos cap at x5; every fifth clear awards inventory and score 55 expands the board', () => {
     const run = newRun();
+    run.round.tiles.forEach(tile => { tile.nextChange = 100000; });
     for (let i = 1; i <= 6; i++) {
         for (const t of run.round.targets) run.tap(t.index, i * 100);
         assert.equal(run.multiplier, Math.min(i, 5));
