@@ -1,23 +1,23 @@
-const HEX_COLORS = ['orange', 'green', 'blue', 'purple', 'pink'];
+const OCT_COLORS = ['orange', 'green', 'blue', 'purple', 'pink'];
 const RULES = Object.freeze({
     round: 20000, freeze: 3500, cycle: 1900, fast: 10000,
     basePoints: 5, maxCombo: 5, expandAt: 55, bonusTime: 10000
 });
 const STARTING_INVENTORY = Object.freeze({ time: 5, skip: 5, thaw: 5 });
 
-class HexRound {
+class OctRound {
     constructor(count, targetCount, now, random = Math.random) {
         this.random = random;
         this.rows = count === 19 ? [3, 4, 5, 4, 3] : [2, 3, 2];
         this.tiles = Array.from({ length: count }, () => ({
-            color: Math.floor(random() * HEX_COLORS.length),
+            color: Math.floor(random() * OCT_COLORS.length),
             nextChange: now + RULES.cycle * (0.25 + random()),
             frozenUntil: 0
         }));
         const available = this.tiles.map((_, i) => i);
         this.targets = Array.from({ length: targetCount }, () => ({
             index: available.splice(Math.floor(random() * available.length), 1)[0],
-            color: Math.floor(random() * HEX_COLORS.length)
+            color: Math.floor(random() * OCT_COLORS.length)
         }));
     }
 
@@ -35,7 +35,7 @@ class HexRound {
             }
             if (cycleColors && !tile.frozenUntil && now >= tile.nextChange) {
                 const steps = 1 + Math.floor((now - tile.nextChange) / RULES.cycle);
-                tile.color = (tile.color + 1 + Math.floor(this.random() * (HEX_COLORS.length - 1))) % HEX_COLORS.length;
+                tile.color = (tile.color + 1 + Math.floor(this.random() * (OCT_COLORS.length - 1))) % OCT_COLORS.length;
                 tile.nextChange += steps * RULES.cycle;
             }
         }
@@ -54,7 +54,7 @@ class HexRound {
     }
 }
 
-class HexRun {
+class OctRun {
     constructor(now, inventory, random = Math.random) {
         this.inventory = inventory;
         this.random = random;
@@ -66,7 +66,7 @@ class HexRun {
 
     startRound(now) {
         const expanded = this.score >= RULES.expandAt;
-        this.round = new HexRound(expanded ? 19 : 7, expanded || this.clears >= 2 ? 2 : 1, now, this.random);
+        this.round = new OctRound(expanded ? 19 : 7, expanded || this.clears >= 2 ? 2 : 1, now, this.random);
         this.started = now;
         this.deadline = now + RULES.round;
         this.accurate = true;
@@ -127,4 +127,4 @@ class HexRun {
     }
 }
 
-if (typeof module !== 'undefined') module.exports = { HexRound, HexRun, RULES, STARTING_INVENTORY };
+if (typeof module !== 'undefined') module.exports = { OctRound, OctRun, RULES, STARTING_INVENTORY };

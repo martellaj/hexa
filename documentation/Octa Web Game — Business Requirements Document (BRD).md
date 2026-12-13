@@ -1,20 +1,20 @@
-# **Business Requirements Document: Hexa (Web Edition)**
+# **Business Requirements Document: Octa (Web Edition)**
 
 # **1\. Document Overview**
 
-* **Project Name:** Hexa (Web Edition)  
+* **Project Name:** Octa (Web Edition)  
 * **Source Reference:** Mobile gameplay recording (`IMG_0865.MOV`)  
-* **Document Purpose:** Define the business, functional, UI/UX, and technical requirements to produce a browser-playable version of the mobile puzzle game **Hexa**.  
+* **Document Purpose:** Define the business, functional, UI/UX, and technical requirements to produce a browser-playable version of the mobile puzzle game **Octa**.  
 * **Target Platform:** Desktop and mobile web browsers (zero-install, responsive web application).
 
 # **2\. Executive Summary & Business Objectives**
 
-Hexa is a fast-paced, minimalist color-matching hexagon puzzle game. Players race against a 20-second round timer to match a target hexagon position and color on a dynamic board whose tiles periodically morph colors. As players clear rounds consecutively, they build score multipliers and unlock a larger playfield.
+Octa is a fast-paced, minimalist color-matching octagon puzzle game. Players race against a 20-second round timer to match a target octagon position and color on a dynamic board whose tiles periodically morph colors. As players clear rounds consecutively, they build score multipliers and unlock a larger playfield.
 
 **Primary Business Objectives:**
 
-* **Cross-Platform Web Accessibility:** Deliver the full Hexa experience in modern desktop and mobile web browsers without app store downloads.  
-* **Faithful Visual & Mechanical Parity:** Replicate the clean minimalist aesthetic, smooth diagonal color-wipe tile transitions, 7-to-19 hexagon board expansion, and power-up mechanics observed in `IMG_0865.MOV`.  
+* **Cross-Platform Web Accessibility:** Deliver the full Octa experience in modern desktop and mobile web browsers without app store downloads.  
+* **Faithful Visual & Mechanical Parity:** Replicate the clean minimalist aesthetic, smooth diagonal color-wipe tile transitions, 7-to-19 octagon board expansion, and power-up mechanics observed in `IMG_0865.MOV`.  
 * **High Replayability & Engagement:** Support fast, low-friction 20-second round loops, combo multipliers, and persistent local player statistics.
 
 # **3\. Project Scope**
@@ -22,7 +22,7 @@ Hexa is a fast-paced, minimalist color-matching hexagon puzzle game. Players rac
 ## **In Scope (Phase 1 — MVP Web Release)**
 
 * Home screen with branding and navigation (`Play`, `Stats`, `Tutorial`, `More`).  
-* Core gameplay loop: 7-hexagon starting grid expanding to a 19-hexagon grid, 5-color palette, diagonal color-wipe transitions, and target-indicator mini-grid.  
+* Core gameplay loop: 7-octagon starting grid expanding to a 19-octagon grid, 5-color palette, diagonal color-wipe transitions, and target-indicator mini-grid.  
 * 20-second per-round countdown timer, score tracking, and combo multipliers (`x2`, `x3`, etc.).  
 * Three interactive power-ups in the bottom bar: `+Time`, `Skips`, and `Thaws`.  
 * Supporting screens: `Stats`, `Tutorial`, and `More` (settings/about).  
@@ -39,9 +39,9 @@ Hexa is a fast-paced, minimalist color-matching hexagon puzzle game. Players rac
 
 ## **FR-1: Home & Navigation Screen**
 
-* **Visual Identity:** Light off-white background (`#F5F5F5` / `#FAFAFA`) accented with subtle decorative clusters of small mint/teal (`#A8D5CE`) hexagons in the corners/margins.  
-* **Logo & Title:** Minimalist hexagon icon (thin dark outline with subtle geometric shading) paired with the title **Hexa** in a clean, thin sans-serif typeface.  
-* **Main Menu:** Centered honeycomb of rounded, pointy-top hexagonal buttons with icons above their labels. `Play` sits at the top in solid dark teal with white content; `Stats` and `Tutorial` sit side by side beneath it; `More` sits centered at the bottom. Secondary buttons use pale mint fills, subtle teal borders/shadows, and dark teal content. All four buttons support touch, pointer, and visible keyboard focus:
+* **Visual Identity:** Light off-white background (`#F5F5F5` / `#FAFAFA`) accented with subtle decorative clusters of small mint/teal (`#A8D5CE`) octagons in the corners/margins.  
+* **Logo & Title:** Minimalist octagon icon (thin dark outline with subtle geometric shading) paired with the title **Octa** in a clean, thin sans-serif typeface.  
+* **Main Menu:** Centered diamond arrangement of regular, flat-top octagonal buttons with icons above their labels. `Play` sits at the top in solid dark teal with white content; `Stats` and `Tutorial` sit side by side beneath it; `More` sits centered at the bottom. Secondary buttons use pale mint fills, subtle teal borders/shadows, and dark teal content. All four buttons support touch, pointer, and visible keyboard focus:
   1. `Play` — Launches a new game session immediately.  
   2. `Stats` — Opens player performance history.  
   3. `Tutorial` — Opens instructions on game rules and power-ups.  
@@ -49,24 +49,24 @@ Hexa is a fast-paced, minimalist color-matching hexagon puzzle game. Players rac
 
 ## **FR-2: Game Board, Grid Progression & Visual Palette**
 
-* **Tile Geometry:** Pointy-top hexagons arranged in a symmetric hexagonal cluster.  
+* **Tile Geometry:** Regular, flat-top octagons in symmetric, interlocking staggered rows. Diagonal neighbors share edges with narrow visual gutters, leaving small diamond-shaped square gaps because regular octagons cannot tile the plane alone. Horizontal center spacing is tile width times the square root of two; vertical row spacing is tile width divided by the square root of two. The target indicator uses the same geometry and row order.  
 * **Grid Progression:**  
-  * **Tier 1 (Standard Board):** 7 hexagons arranged in a 2–3–2 row layout (radius 1).  
-  * **Tier 2 (Expanded Board):** Expands to 19 hexagons arranged in a 3–4–5–4–3 row layout (radius 2\) upon reaching the progression threshold (observed at Score 55 in `IMG_0865.MOV`).  
+  * **Tier 1 (Standard Board):** 7 octagons arranged in a 2–3–2 row layout (radius 1).  
+  * **Tier 2 (Expanded Board):** Expands to 19 octagons arranged in a 3–4–5–4–3 row layout (radius 2\) upon reaching the progression threshold (observed at Score 55 in `IMG_0865.MOV`).  
 * **Color Palette:** Five distinct, high-contrast flat colors:  
   1. Orange / Amber  
   2. Sky Blue / Cyan  
   3. Periwinkle / Lavender Blue  
   4. Lime Green  
   5. Magenta / Hot Pink  
-* **Dynamic Color Transitions:** Individual hexagon tiles periodically transition from one color to another via a smooth diagonal wipe animation, requiring players to time their taps or adapt to shifting board states.
+* **Dynamic Color Transitions:** Individual octagon tiles periodically transition from one color to another via a smooth diagonal wipe animation, requiring players to time their taps or adapt to shifting board states.
 
 ## **FR-3: Core Gameplay Loop & Target Matching**
 
-* **Top-Center Target Indicator:** A miniature wireframe replica of the active board (7-hex or 19-hex) highlighting one or more target hexagon positions and required colors for the current round.  
-* **Tap-to-Freeze Mechanic:** Tapping (mobile) or clicking (desktop) a hexagon tile temporarily **freezes** it (indicated by a distinct blue/gray outer border), locking its current color and pausing its diagonal color-wipe transitions.  
-* **Automatic Thawing:** Frozen hexagons remain locked for a limited duration before automatically **thawing** (losing their outer border and resuming regular diagonal color-wipe transitions).  
-* **Target Matching & Round Resolution:** Players must freeze (and re-freeze as needed) the corresponding main-board hexagons when their colors match the miniature target(s) simultaneously. Achieving this simultaneous match completes the round, increments the score, resets the round timer to `20` seconds, and generates the next target set.
+* **Top-Center Target Indicator:** A miniature wireframe replica of the active board (7-oct or 19-oct) highlighting one or more target octagon positions and required colors for the current round.  
+* **Tap-to-Freeze Mechanic:** Tapping (mobile) or clicking (desktop) an octagon tile temporarily **freezes** it (indicated by a distinct blue/gray outer border), locking its current color and pausing its diagonal color-wipe transitions.  
+* **Automatic Thawing:** Frozen octagons remain locked for a limited duration before automatically **thawing** (losing their outer border and resuming regular diagonal color-wipe transitions).  
+* **Target Matching & Round Resolution:** Players must freeze (and re-freeze as needed) the corresponding main-board octagons when their colors match the miniature target(s) simultaneously. Achieving this simultaneous match completes the round, increments the score, resets the round timer to `20` seconds, and generates the next target set.
 
 ## **FR-4: Timer, Scoring & Combo Multipliers**
 
@@ -81,7 +81,7 @@ Each new game, including replay, resets all three power-up counts to `5`. Counts
 
 * **`+Time`**: Adds bonus seconds to the active round timer.
 * **`Skips`**: Skips the current target/round and advances to a new target without ending the run.
-* **`Thaws`**: Unfreezes/unlocks frozen hexagon tiles.
+* **`Thaws`**: Unfreezes/unlocks frozen octagon tiles.
 
 ## **FR-6: Supporting Screens**
 
@@ -90,15 +90,15 @@ Each new game, including replay, resets all three power-up counts to `5`. Counts
 
 ### **FR-6.1: Interactive Tutorial Experience**
 
-Observed in `IMG_0864.MOV`, the tutorial is a guided, low-friction interactive mode on a 7-hexagon board without timer pressure:
+Observed in `IMG_0864.MOV`, the tutorial is a guided, low-friction interactive mode on a 7-octagon board without timer pressure:
 
 * **Header & Navigation:** Top navigation bar containing a `<` back button on the top-left (returning to the Home screen) and centered **Tutorial** title.  
-* **Interactive 6-Step Progression (7-Hexagon Board, No Timer):**  
-  1. **Step 1 — Basic Freezing:** Displays prompt `"Tap and freeze three hexagons."` Player taps any 3 hexagons on the 7-hex board to practice the freeze mechanic.  
-  2. **Step 2 — Thawing Behavior:** Displays prompt `"Freeze some hexagons and let them thaw."` Player freezes tiles and observes them automatically thawing after a short duration.  
-  3. **Step 3 — Static Target Matching:** Displays prompt `"Freeze the hexagon that matches the small hexagon."` The miniature 7-hex target indicator appears above the board highlighting 1 hexagon position and color; player freezes the matching position/color on the main board.  
-  4. **Step 4 — Timed Color Matching:** Displays prompt `"Freeze the hexagon when it matches the small hexagon."` Player waits for the target tile's diagonal color-wipe transition to reach the specified color, then freezes it.  
-  5. **Step 5 — Multi-Hexagon Freeze & Re-Freeze:** Displays prompt `"Freeze and re-freeze hexagons until you match the small hexagons."` The miniature indicator highlights multiple target hexagons (e.g., 2 hexagons); player must freeze and re-freeze tiles before they thaw so that all targets match simultaneously.  
+* **Interactive 6-Step Progression (7-Octagon Board, No Timer):**  
+  1. **Step 1 — Basic Freezing:** Displays prompt `"Tap and freeze three octagons."` Player taps any 3 octagons on the 7-oct board to practice the freeze mechanic.  
+  2. **Step 2 — Thawing Behavior:** Displays prompt `"Freeze some octagons and let them thaw."` Player freezes tiles and observes them automatically thawing after a short duration.  
+  3. **Step 3 — Static Target Matching:** Displays prompt `"Freeze the octagon that matches the small octagon."` The miniature 7-oct target indicator appears above the board highlighting 1 octagon position and color; player freezes the matching position/color on the main board.  
+  4. **Step 4 — Timed Color Matching:** Displays prompt `"Freeze the octagon when it matches the small octagon."` Player waits for the target tile's diagonal color-wipe transition to reach the specified color, then freezes it.  
+  5. **Step 5 — Multi-Octagon Freeze & Re-Freeze:** Displays prompt `"Freeze and re-freeze octagons until you match the small octagons."` The miniature indicator highlights multiple target octagons (e.g., 2 octagons); player must freeze and re-freeze tiles before they thaw so that all targets match simultaneously.  
   6. **Step 6 — Completion & Replay:** Main board tiles fade out and centered text `"Again?"` appears beneath the header. Tapping `"Again?"` restarts the tutorial from Step 1; tapping the `<` back button returns to the Home screen.  
 * **Web Browser Adaptation:** Seamless support for touch taps and mouse clicks across all tutorial steps, with clear hover and active focus states on `"Again?"` and the `<` button.
 
@@ -110,7 +110,7 @@ Observed in `IMG_0864.MOV`, the tutorial is a guided, low-friction interactive m
 | **Deployment Consistency** | Keep the `v` query parameter on the stylesheet and both game scripts in `index.html` synchronized; increment it when HTML, CSS, or JavaScript changes are deployed so cached assets cannot break initialization. |
 | **Responsiveness & Input** | Fluidly adapts from mobile portrait viewports (`320px–430px` wide) to desktop screens (centered mobile-style playfield with clean whitespace). Supports unified Pointer Events (touch and mouse) with `touch-action: manipulation` to prevent accidental double-tap zoom or text selection. |
 | **Performance** | Smooth 60 FPS rendering for diagonal color-wipe animations and board expansion using HTML5 Canvas, SVG, or WebGL. Initial page load under 2 seconds (\< 2 MB total bundle). |
-| **State Persistence** | Save high scores, stats, settings, and power-up balances locally via `localStorage` or IndexedDB. |
+| **State Persistence** | Save high scores, stats, settings, and power-up balances locally via `localStorage` or IndexedDB. Octa storage keys fall back to the previous game's keys so existing players retain progress, themes, and settings. |
 | **Accessibility** | Optional colorblind/pattern-overlay mode for the 5 tile colors, keyboard navigation for menus, and clear visual feedback for timer urgency and frozen tiles. |
 
 # **6\. Open Design Questions (To Be Finalized in Functional Spec)**
@@ -119,13 +119,13 @@ The following mechanics require confirmation and design tuning during implementa
 
 2. **Thaw Duration & Power-Up Interaction:** What is the exact automatic thaw timer (in seconds/milliseconds), and what is the exact function of the `Thaws` power-up relative to automatic thawing (e.g., instant thaw override or unfreezing specific hazard tiles)?  
 3. **Scoring & Multiplier Formula:** What is the exact base-point calculation per round, and what speed/streak thresholds trigger `x2`, `x3`, and higher multipliers?  
-4. **Grid Expansion Thresholds:** Does the 7-to-19 hexagon expansion trigger strictly at Score 55 or after a fixed number of rounds, and is there a third expansion tier (e.g., 37 hexagons)?  
+4. **Grid Expansion Thresholds:** Does the 7-to-19 octagon expansion trigger strictly at Score 55 or after a fixed number of rounds, and is there a third expansion tier (e.g., 37 octagons)?  
 5. **Power-Up Replenishment:** How do players earn additional `+Time`, `Skips`, and `Thaws` (e.g., milestone rewards, daily bonuses, or starting grants)?
 
 ## Web implementation tuning defaults
 
 * Unfrozen tiles change every 1.8 seconds to a randomly selected different color from the five-color palette, with staggered starts. A tap locks the incoming color during a wipe. A freeze lasts 3.5 seconds; tapping again renews it.
-* Each board tile and home-screen hexagon color wipe independently chooses one of six edge-to-edge paths aligned with the three pairs of parallel hexagon edges.
+* Each board tile and home-screen octagon color wipe independently chooses one of eight edge-to-edge paths aligned with the four pairs of parallel octagon edges.
 * Home-screen SVG wipes animate a clip path relative to each polygon's fill box instead of a CSS gradient mask, keeping the diagonal transition smooth on mobile browsers. Wipes last 330 ms and respect reduced-motion preferences.
 * The first two clears require one target each; subsequent rounds require two simultaneous matches. A new round uses the 19-tile board at scores of 55 or more. There is no third tier.
 * A clear earns 5 points times the multiplier. Consecutive mistake-free clears within 10 seconds earn x1, x2, and so on up to x5. A wrong freeze, slow clear, skip, or timeout breaks the combo. Wrong freezes do not subtract time.

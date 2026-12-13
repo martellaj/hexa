@@ -2,17 +2,41 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { HexRound, HexRun, RULES, STARTING_INVENTORY } = require('./game');
+const { OctRound, OctRun, RULES, STARTING_INVENTORY } = require('./game');
 
-const newRun = () => new HexRun(0, { ...STARTING_INVENTORY }, () => 0);
+const newRun = () => new OctRun(0, { ...STARTING_INVENTORY }, () => 0);
+
+test('Octa loads existing player data and prefers newly saved progress', () => {
+    const stored = new Map([
+        ['hexaStats', '{"highScore":55}'],
+        ['hexaTheme', '2'],
+        ['hexaSettings', '{"symbols":true}']
+    ]);
+    const readStored = vm.runInNewContext(
+        fs.readFileSync(require.resolve('./app'), 'utf8') + '\nreadStored;',
+        {
+            document: { addEventListener() {} },
+            localStorage: { getItem: key => stored.get(key) ?? null }
+        }
+    );
+    assert.equal(readStored('octaStats', { highScore: 0 }).highScore, 55);
+    assert.equal(readStored('octaTheme', 0), 2);
+    assert.equal(readStored('octaSettings', { symbols: false }).symbols, true);
+    stored.set('octaStats', '{"highScore":100}');
+    stored.set('octaTheme', '0');
+    stored.set('octaSettings', '{"symbols":false}');
+    assert.equal(readStored('octaStats', { highScore: 0 }).highScore, 100);
+    assert.equal(readStored('octaTheme', 2), 0);
+    assert.equal(readStored('octaSettings', { symbols: true }).symbols, false);
+});
 
 test('starting and replaying a game resets and persists every booster to five', () => {
     const stored = new Map();
     const screen = { id: 'play-screen', querySelector: () => ({ hidden: true }) };
-    const HexaApp = vm.runInNewContext(
-        fs.readFileSync(require.resolve('./app'), 'utf8') + '\nHexaApp;',
+    const OctaApp = vm.runInNewContext(
+        fs.readFileSync(require.resolve('./app'), 'utf8') + '\nOctaApp;',
         {
-            HexRun, STARTING_INVENTORY,
+            OctRun, STARTING_INVENTORY,
             document: {
                 addEventListener() {},
                 getElementById: () => screen,
@@ -25,7 +49,7 @@ test('starting and replaying a game resets and persists every booster to five', 
             setInterval() {}
         }
     );
-    const app = Object.create(HexaApp.prototype);
+    const app = Object.create(OctaApp.prototype);
     app.stats = { gamesPlayed: 0 };
     app.stopHomeClusterAnimation = app.refresh = () => {};
     for (const inventory of [{ time: 0, skip: 2, thaw: 14 }, { time: 9, skip: 0, thaw: 1 }]) {
@@ -33,7 +57,7 @@ test('starting and replaying a game resets and persists every booster to five', 
         app.navigateTo('play', false);
         assert.deepEqual({ ...app.inventory }, { time: 5, skip: 5, thaw: 5 });
         assert.equal(app.run.inventory, app.inventory);
-        assert.deepEqual(stored.get('hexaInventory'), { time: 5, skip: 5, thaw: 5 });
+        assert.deepEqual(stored.get('octaInventory'), { time: 5, skip: 5, thaw: 5 });
         assert.equal(app.run.use('time', 0), true);
         assert.equal(app.run.use('skip', 0), true);
         assert.deepEqual({ ...app.inventory }, { time: 4, skip: 4, thaw: 5 });
@@ -43,7 +67,7 @@ test('starting and replaying a game resets and persists every booster to five', 
 
 test('color changes randomly select any of the other available colors', () => {
     let randomValue = 0;
-    const round = new HexRound(7, 1, 0, () => randomValue);
+    const round = new OctRound(7, 1, 0, () => randomValue);
     const tile = round.tiles[0];
     for (let color = 0; color < 5; color++) {
         const selected = new Set();
@@ -61,7 +85,7 @@ test('color changes randomly select any of the other available colors', () => {
 
 test('delayed ticks select a random color and preserve the change schedule', () => {
     let randomValue = 0;
-    const round = new HexRound(7, 1, 0, () => randomValue);
+    const round = new OctRound(7, 1, 0, () => randomValue);
     const tile = round.tiles[0];
     randomValue = 0.5;
     tile.nextChange = RULES.cycle;
@@ -77,7 +101,7 @@ test('delayed ticks select a random color and preserve the change schedule', () 
 });
 
 test('a freeze locks color, can be renewed, then automatically thaws and resumes cycling', () => {
-    const round = new HexRound(7, 1, 0, () => 0);
+    const round = new OctRound(7, 1, 0, () => 0);
     const tile = round.tiles[0];
     round.freeze(0, 0);
     round.tick(3000);

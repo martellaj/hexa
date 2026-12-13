@@ -1,7 +1,7 @@
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const SYMBOLS = ['+', '=', '~', '#', '*'];
-const WIPE_ORIGINS = ['bottom-right', 'bottom-left', 'top-left', 'top-right', 'left', 'right'];
+const WIPE_ORIGINS = ['bottom-right', 'bottom-left', 'top-left', 'top-right', 'left', 'right', 'top', 'bottom'];
 const BOARD_WIPE_ORIGINS = WIPE_ORIGINS;
 const THEMES = [
     ['#F7931E', '#8CC63F', '#29ABE2', '#7B8CDE', '#DF438E'],
@@ -11,16 +11,17 @@ const THEMES = [
 ];
 const EMPTY_STATS = { gamesPlayed: 0, highScore: 0, roundsCleared: 0, highestMultiplier: 1, powerUpsUsed: 0 };
 const PROMPTS = [
-    'Tap and freeze three hexagons.',
-    'Freeze some hexagons and let them thaw.',
-    'Freeze the hexagon that matches the small hexagon.',
-    'Freeze the hexagon when it matches the small hexagon.',
-    'Freeze and re-freeze hexagons until you match the small hexagons.'
+    'Tap and freeze three octagons.',
+    'Freeze some octagons and let them thaw.',
+    'Freeze the octagon that matches the small octagon.',
+    'Freeze the octagon when it matches the small octagon.',
+    'Freeze and re-freeze octagons until you match the small octagons.'
 ];
 
 function readStored(key, defaults) {
     try {
-        const data = JSON.parse(localStorage.getItem(key));
+        // Keep existing players' progress when moving to the Octa storage keys.
+        const data = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(key.replace(/^octa/, 'hexa')));
         return typeof defaults === 'object' ? { ...defaults, ...data } : data ?? defaults;
     } catch (error) {
         console.warn(`Cannot load ${key}; using defaults.`, error);
@@ -64,8 +65,8 @@ class BoardView {
                     row.append(cell);
                     positions.push({
                         cell,
-                        x: col - (length - 1) / 2,
-                        y: rowIndex - (round.rows.length - 1) / 2
+                        x: (col - (length - 1) / 2) * Math.SQRT2,
+                        y: (rowIndex - (round.rows.length - 1) / 2) * Math.SQRT1_2
                     });
                     if (mini) {
                         const target = round.targets.find(t => t.index === index);
@@ -84,7 +85,7 @@ class BoardView {
             if (mini) {
                 grid.setAttribute('role', 'img');
                 grid.setAttribute('aria-label', 'Target: ' + round.targets.map(t =>
-                    `tile ${t.index + 1}, ${HEX_COLORS[t.color]} (${SYMBOLS[t.color]})`).join('; '));
+                    `tile ${t.index + 1}, ${OCT_COLORS[t.color]} (${SYMBOLS[t.color]})`).join('; '));
             }
         }
         this.update();
@@ -111,21 +112,21 @@ class BoardView {
     }
 
     paint(cell, color) {
-        const name = HEX_COLORS[color];
+        const name = OCT_COLORS[color];
         cell.dataset.color = name;
         cell.firstChild.textContent = SYMBOLS[color];
-        cell.style.setProperty('--tile-color', `var(--hex-${name})`);
+        cell.style.setProperty('--tile-color', `var(--oct-${name})`);
     }
 
     update() {
         this.round.tiles.forEach(({ color, frozenUntil }, i) => {
             const cell = this.cells[i];
-            if (cell.dataset.color !== HEX_COLORS[color]) {
+            if (cell.dataset.color !== OCT_COLORS[color]) {
                 const previous = cell.dataset.color;
                 this.paint(cell, color);
-                cell.setAttribute('aria-label', `Tile ${i + 1}, ${HEX_COLORS[color]} (${SYMBOLS[color]})`);
+                cell.setAttribute('aria-label', `Tile ${i + 1}, ${OCT_COLORS[color]} (${SYMBOLS[color]})`);
                 if (previous) {
-                    cell.style.setProperty('--previous', `var(--hex-${previous})`);
+                    cell.style.setProperty('--previous', `var(--oct-${previous})`);
                     cell.dataset.wipeOrigin = BOARD_WIPE_ORIGINS[Math.floor(Math.random() * BOARD_WIPE_ORIGINS.length)];
                     cell.classList.add('wiping');
                 }
@@ -141,14 +142,14 @@ class BoardView {
     }
 }
 
-class HexaApp {
+class OctaApp {
     constructor() {
-        this.stats = readStored('hexaStats', EMPTY_STATS);
-        this.inventory = readStored('hexaInventory', STARTING_INVENTORY);
-        this.settings = readStored('hexaSettings', { symbols: false });
+        this.stats = readStored('octaStats', EMPTY_STATS);
+        this.inventory = readStored('octaInventory', STARTING_INVENTORY);
+        this.settings = readStored('octaSettings', { symbols: false });
         this.clusterWipes = new WeakMap();
         this.bindControls();
-        this.applyTheme(Number(readStored('hexaTheme', 0)));
+        this.applyTheme(Number(readStored('octaTheme', 0)));
         this.applySettings();
         this.navigateTo(location.hash.slice(1), false);
         history.replaceState({ screen: this.currentScreen }, '');
@@ -171,18 +172,18 @@ class HexaApp {
             option.querySelector('.theme-preview').append(swatch);
             option.onclick = () => {
                 this.applyTheme(i);
-                save('hexaTheme', i);
+                save('octaTheme', i);
             };
         });
         $('#symbols').onchange = event => {
             this.settings.symbols = event.target.checked;
             this.applySettings();
-            save('hexaSettings', this.settings);
+            save('octaSettings', this.settings);
         };
         $('#reset-stats').onclick = () => {
             if (confirm('Reset all game statistics? Your boosters and settings will be kept.')) {
                 this.stats = { ...EMPTY_STATS };
-                save('hexaStats', this.stats);
+                save('octaStats', this.stats);
             }
         };
         $$('.game-board').forEach(grid => {
@@ -209,7 +210,7 @@ class HexaApp {
 
     applyTheme(index) {
         const theme = THEMES[index] || THEMES[0];
-        HEX_COLORS.forEach((name, i) => document.documentElement.style.setProperty(`--hex-${name}`, theme[i]));
+        OCT_COLORS.forEach((name, i) => document.documentElement.style.setProperty(`--oct-${name}`, theme[i]));
         $$('.theme-option').forEach((option, i) => {
             option.classList.toggle('selected', i === index);
             option.querySelector('.theme-radio').classList.toggle('selected', i === index);
@@ -246,7 +247,7 @@ class HexaApp {
         } else if (this.currentScreen === 'play' || this.currentScreen === 'tutorial') {
             if (this.currentScreen === 'play') {
                 this.inventory = { ...STARTING_INVENTORY };
-                this.run = new HexRun(now, this.inventory);
+                this.run = new OctRun(now, this.inventory);
                 this.stats.gamesPlayed++;
                 this.saveProgress();
                 $('#game-result').hidden = true;
@@ -260,8 +261,8 @@ class HexaApp {
     }
 
     saveProgress() {
-        save('hexaStats', this.stats);
-        save('hexaInventory', this.inventory);
+        save('octaStats', this.stats);
+        save('octaInventory', this.inventory);
     }
 
     animateHomeLogo() {
@@ -273,7 +274,7 @@ class HexaApp {
     }
 
     startHomeClusterAnimation() {
-        const polygons = $$('.hex-cluster polygon');
+        const polygons = $$('.oct-cluster polygon');
         if (!polygons.length) return;
 
         polygons.forEach(polygon => {
@@ -301,11 +302,11 @@ class HexaApp {
             overlay.removeAttribute('data-current-color');
             overlay.setAttribute('fill', previous);
             overlay.dataset.wipeOrigin = WIPE_ORIGINS[Math.floor(Math.random() * WIPE_ORIGINS.length)];
-            overlay.classList.add('hex-wipe-overlay');
+            overlay.classList.add('oct-wipe-overlay');
             polygon.after(overlay);
             this.clusterWipes.set(polygon, overlay);
             overlay.onanimationend = event => {
-                if (event.animationName === 'hex-wipe') {
+                if (event.animationName === 'oct-wipe') {
                     overlay.remove();
                     if (this.clusterWipes.get(polygon) === overlay) this.clusterWipes.delete(polygon);
                 }
@@ -316,8 +317,8 @@ class HexaApp {
     stopHomeClusterAnimation() {
         clearInterval(this.homeClusterTimer);
         this.homeClusterTimer = null;
-        $$('.hex-wipe-overlay').forEach(overlay => overlay.remove());
-        $$('.hex-cluster polygon').forEach(polygon => {
+        $$('.oct-wipe-overlay').forEach(overlay => overlay.remove());
+        $$('.oct-cluster polygon').forEach(polygon => {
             const original = polygon.dataset.originalColor || polygon.getAttribute('fill');
             polygon.setAttribute('fill', original);
             polygon.dataset.currentColor = original;
@@ -338,7 +339,7 @@ class HexaApp {
             $('#tutorial-again').focus();
             return;
         }
-        const round = new HexRound(7, step < 3 ? 0 : step === 5 ? 2 : 1, now);
+        const round = new OctRound(7, step < 3 ? 0 : step === 5 ? 2 : 1, now);
         if (step === 3 || step === 4) {
             const { index, color } = round.targets[0];
             round.tiles[index].color = step === 3 ? color : (color + 4) % 5;
@@ -369,7 +370,7 @@ class HexaApp {
                 const dist = rect.width * (0.55 + Math.random() * 0.65);
                 const startX = cx + (Math.random() - 0.5) * rect.width * 0.35;
                 const startY = cy + (Math.random() - 0.5) * rect.height * 0.35;
-                const color = HEX_COLORS[Math.floor(Math.random() * HEX_COLORS.length)];
+                const color = OCT_COLORS[Math.floor(Math.random() * OCT_COLORS.length)];
                 const rot = (Math.random() < 0.5 ? -1 : 1) * (160 + Math.random() * 200);
                 piece.style.left = `${startX.toFixed(1)}px`;
                 piece.style.top = `${startY.toFixed(1)}px`;
@@ -378,7 +379,7 @@ class HexaApp {
                 piece.style.setProperty('--rot', `${rot.toFixed(0)}deg`);
                 piece.style.setProperty('--cw', `${(5 + Math.random() * 4).toFixed(1)}px`);
                 piece.style.setProperty('--ch', `${(3 + Math.random() * 3).toFixed(1)}px`);
-                piece.style.setProperty('--confetti-color', `var(--hex-${color})`);
+                piece.style.setProperty('--confetti-color', `var(--oct-${color})`);
                 burst.append(piece);
             }
         }
@@ -456,4 +457,4 @@ class HexaApp {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => { window.hexaApp = new HexaApp(); });
+document.addEventListener('DOMContentLoaded', () => { window.octaApp = new OctaApp(); });
